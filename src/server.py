@@ -53,16 +53,17 @@ class MindMapServer:
         if self.stdio_server is None:
             self.stdio_server = Server("mind-map-server")
             
-            # Register tools | 注册工具
-            for tool in self.mcp_tools.get_tool_definitions():
-                @self.stdio_server.call_tool()
-                async def handle_tool(name: str, arguments: dict):
-                    return await self.mcp_tools.handle_tool_call(name, arguments)
+            # Register list_tools handler | 注册list_tools处理器
+            @self.stdio_server.list_tools()
+            async def handle_list_tools() -> list:
+                """Return list of available tools | 返回可用工具列表"""
+                return self.mcp_tools.get_tool_definitions()
             
-            # Register initialization handler | 注册初始化处理器
-            @self.stdio_server.set_logging_level()
-            async def handle_logging_level(level):
-                print(f"Logging level set to: {level}")
+            # Register call_tool handler | 注册call_tool处理器
+            @self.stdio_server.call_tool()
+            async def handle_call_tool(name: str, arguments: dict) -> list:
+                """Handle tool calls | 处理工具调用"""
+                return await self.mcp_tools.handle_tool_call(name, arguments)
         
         return self.stdio_server
     
@@ -182,9 +183,10 @@ class MindMapServer:
         
         # Run stdio server | 运行stdio服务器
         from mcp.server.stdio import stdio_server
-        async with stdio_server(server) as streams:
+        
+        async with stdio_server() as (read_stream, write_stream):
             await server.run(
-                streams[0], streams[1], 
+                read_stream, write_stream,
                 InitializationOptions(
                     server_name="mind-map-server",
                     server_version="1.0.0",
